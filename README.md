@@ -6,11 +6,13 @@
 
 1. The inbox opens on the newest unread text message delivered to the configured bot. Swipe down to move to the next older message.
 2. Tap to request three concise reply suggestions. With no OpenRouter key, Glance Reply uses local, rule-based fallback suggestions and makes no LLM request.
-3. Tap one of the three suggestions to send it with Telegram's `reply_parameters`, then tap to continue. Tap **Skip** to dismiss the message without sending. The app also prevents a dismissed message from returning during the current session.
+3. Swipe up/down to move the ▶ marker between the three suggestions and **Skip**, then tap to send the marked one with Telegram's `reply_parameters`; tap again to continue. Choosing **Skip** dismisses the message without sending. The app also prevents a dismissed message from returning during the current session.
 4. Swipe up to read a short digest of selected public Telegram channels from their `t.me/s/<channel>` previews. The digest is read-only. Swipe down to return to the inbox.
-5. Double-tap backs out of the reply list, or asks the system to exit from the root screen.
+5. Double-tap backs out of the reply choices, or asks the system to exit from the root screen.
 
-The demo server has three clearly fictional sample messages and does not contact Telegram when `TG_BOT_TOKEN` is unset. The reply list contains three suggestions plus a fourth **Skip** row.
+The demo server has three clearly fictional sample messages and does not contact Telegram when no bot token is configured (or when started with `DEMO=1`). The reply screen shows three suggestions plus a fourth **Skip** row.
+
+Demo video (simulator, fictional data): [`demo/glance-reply-demo.mp4`](demo/glance-reply-demo.mp4).
 
 ## Run locally
 
@@ -54,7 +56,7 @@ Optional reply generation uses `OPENROUTER_API_KEY` and `OPENROUTER_MODEL`. The 
 ## Architecture
 
 - `src/core.ts` is the pure inbox state machine, 576 × 288 copy layout, reply fallback, and SDK event-envelope router.
-- `src/main.ts` renders Even Hub text and list containers, routes text/list/system gestures, and calls the backend.
+- `src/main.ts` renders Even Hub text containers (the reply choices are drawn as text with a ▶ marker moved by swipes, which behaves consistently across firmware), routes text/list/system gestures, and calls the backend.
 - `server/server.mjs` polls Telegram Bot API updates, keeps unread messages in an in-memory map, creates drafts, sends replies, and fetches public channel previews.
 - `app.json` declares the app and its network permission.
 

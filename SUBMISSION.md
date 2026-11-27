@@ -18,7 +18,7 @@ People who use Telegram for small teams, communities, and direct messages and wa
 
 ## How it works
 
-The Even Hub app shows the newest unread message received by a Telegram bot. A tap asks the backend for three concise reply drafts, generated through optional OpenRouter access or local no-key heuristics. The wearer selects a draft to send it as a Telegram reply, or selects Skip to dismiss the message. Swiping down advances through older messages; swiping up opens a read-only digest of public Telegram channel previews. A tokenless demo mode uses sample conversations and never sends to Telegram.
+The Even Hub app shows the newest unread message received by a Telegram bot. A tap asks the backend for three concise reply drafts, generated through optional OpenRouter access or local no-key heuristics. The wearer swipes to mark a draft and taps to send it as a Telegram reply, or selects Skip to dismiss the message. Swiping down advances through older messages; swiping up opens a read-only digest of public Telegram channel previews. A tokenless demo mode uses sample conversations and never sends to Telegram.
 
 The bot token and optional model-provider key stay on the backend. The server keeps its unread queue in memory and does not archive messages to disk. Drafts are not sent without an explicit selection.
 
