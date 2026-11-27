@@ -2,4 +2,3 @@ node_modules/
 dist/
 *.ehpk
 .env*
-demo/*.mp4

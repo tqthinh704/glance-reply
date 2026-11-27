@@ -40,8 +40,12 @@ export function render(s: State): { title: string; body: string; list?: string[]
       body: `${clip(m.text, 220)}\n\nTap: reply   Swipe down: next\nSwipe up: digest   Double: exit`,
     };
   }
-  if (sc.kind === 'reply')
-    return { title: clip(`Reply to ${sc.msg.from}`, MAX_LINE), body: clip(sc.msg.text, 90), list: [...sc.drafts.map((d) => clip(d, 60)), SKIP] };
+  if (sc.kind === 'reply') {
+    if (!sc.drafts.length) return { title: clip(`Reply to ${sc.msg.from}`, MAX_LINE), body: `${clip(sc.msg.text, 90)}\n\nDrafting replies…` };
+    const opts = [...sc.drafts.map((d) => clip(d, 56)), SKIP];
+    const lines = opts.map((o, i) => (i === s.draftIndex ? '▶ ' : '   ') + o).join('\n');
+    return { title: clip(`Reply to ${sc.msg.from}`, MAX_LINE), body: `${clip(sc.msg.text, 80)}\n\n${lines}\n\nSwipe: choose  Tap: send  Double: back` };
+  }
   if (sc.kind === 'sent') return { title: 'Sent ✓', body: `To ${sc.to}:\n${clip(sc.text, 160)}\n\nTap: next message` };
   const d = s.digest[sc.index];
   if (!d) return { title: 'Digest', body: 'No channels configured.\n\nSwipe down: back to inbox' };
@@ -51,7 +55,12 @@ export function render(s: State): { title: string; body: string; list?: string[]
   };
 }
 
-export type Effect = { type: 'needDrafts'; msg: Msg } | { type: 'send'; msg: Msg; text: string } | { type: 'exit' } | null;
+export type Effect =
+  | { type: 'needDrafts'; msg: Msg }
+  | { type: 'send'; msg: Msg; text: string }
+  | { type: 'skip'; msg: Msg }
+  | { type: 'exit' }
+  | null;
 
 /** Pure transition. Side effects (fetch drafts, send) are returned for the caller to run. */
 export function step(s: State, g: Gesture, listIndex?: number): { state: State; effect: Effect } {
@@ -70,9 +79,13 @@ export function step(s: State, g: Gesture, listIndex?: number): { state: State; 
     }
     case 'reply': {
       if (g === 'double') return { state: { ...s, screen: { kind: 'inbox' } }, effect: null }; // back
-      if (g !== 'tap') return { state: s, effect: null };
-      const i = listIndex ?? 0;
-      if (i >= sc.drafts.length) return { state: advance(s), effect: null }; // Skip
+      const n = sc.drafts.length + 1; // drafts + Skip
+      if ((g === 'down' || g === 'up') && sc.drafts.length)
+        return { state: { ...s, draftIndex: (s.draftIndex + (g === 'down' ? 1 : n - 1)) % n }, effect: null };
+      if (g !== 'tap' || !sc.drafts.length) return { state: s, effect: null };
+      const i = listIndex ?? s.draftIndex;
+      if (i === sc.drafts.length) return { state: advance(s), effect: { type: 'skip', msg: sc.msg } }; // Skip
+      if (i < 0 || i >= sc.drafts.length) return { state: s, effect: null };
       const text = sc.drafts[i]!;
       return { state: { ...s, screen: { kind: 'sent', to: sc.msg.from, text } }, effect: { type: 'send', msg: sc.msg, text } };
     }
@@ -85,6 +98,41 @@ export function step(s: State, g: Gesture, listIndex?: number): { state: State; 
       return { state: s, effect: null };
     }
   }
+}
+
+export type HubEvent = {
+  listEvent?: { eventType?: number; currentSelectItemIndex?: number };
+  textEvent?: { eventType?: number };
+  sysEvent?: { eventType?: number };
+};
+
+export type RoutedEvent = { gesture: Gesture; listIndex?: number } | null;
+
+/** Route the SDK's distinct event envelopes without treating missing event types as taps. */
+export function routeHubEvent(event: HubEvent): RoutedEvent {
+  const DOUBLE = 3;
+  const CLICK = 0;
+  const SCROLL_TOP = 1;
+  const SCROLL_BOTTOM = 2;
+
+  // CLICK_EVENT is 0 and protobuf omits zero fields, so a tap arrives as an envelope whose eventType is undefined.
+  const typeOf = (e?: { eventType?: number }) => (e ? (e.eventType ?? CLICK) : undefined);
+  if (typeOf(event.sysEvent) === DOUBLE || typeOf(event.textEvent) === DOUBLE || typeOf(event.listEvent) === DOUBLE)
+    return { gesture: 'double' };
+
+  // A list owns vertical input while it is visible. Its scroll events move list focus;
+  // only its click selects an item. Never reinterpret them as inbox navigation.
+  if (event.listEvent) {
+    if (typeOf(event.listEvent) !== CLICK) return null;
+    const index = event.listEvent.currentSelectItemIndex;
+    return { gesture: 'tap', listIndex: Number.isInteger(index) ? index : 0 };
+  }
+
+  const type = event.textEvent ? typeOf(event.textEvent) : typeOf(event.sysEvent);
+  if (type === CLICK) return { gesture: 'tap' };
+  if (type === SCROLL_TOP) return { gesture: 'up' };
+  if (type === SCROLL_BOTTOM) return { gesture: 'down' };
+  return null;
 }
 
 /** Drop the current message and show the next one (or the empty screen). */
@@ -114,6 +162,6 @@ export function fallbackDrafts(text: string): string[] {
   if (/\b(meet|call|join|available|free)\b/.test(t) || /\?\s*$/.test(t) && /\b(today|tomorrow|now|later)\b/.test(t))
     return ['Yes, works for me 👍', "Can't right now, how about later today?", 'Let me check and get back to you'];
   if (/\?\s*$/.test(t)) return ['Yes', 'No, not yet', 'Good question, let me check and reply soon'];
-  if (/\b(thanks|thank you|thx)\b/.test(t)) return ['Anytime!', 'Glad it helped 🙌', '👍'];
+  if (/\b(thanks|thank you|thx)\b/.test(t)) return ['Anytime!', 'Glad it helped!', '👍'];
   return ['Got it, thanks!', 'On it 👍', "I'll reply properly in a bit"];
 }

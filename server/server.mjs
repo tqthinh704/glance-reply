@@ -19,7 +19,7 @@ try {
 } catch {}
 import { fallbackDrafts } from '../src/core.ts';
 
-const TOKEN = process.env.TG_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || '';
+const TOKEN = process.env.DEMO === '1' ? '' : process.env.TG_BOT_TOKEN || process.env.TELEGRAM_BOT_TOKEN || '';
 const OR_KEY = process.env.OPENROUTER_API_KEY || '';
 const OR_MODEL = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free';
 const CHANNELS = (process.env.DIGEST_CHANNELS || 'telegram,durov').split(',').map((s) => s.trim()).filter(Boolean);
@@ -30,8 +30,8 @@ const inbox = new Map(); // id -> msg (unread)
 let offset = 0;
 
 const demoMsgs = [
-  { id: 'd1', chatId: 0, chat: 'Product team', from: 'Linh', text: 'Can we move the 3pm sync to 4pm today? Client call ran over.', ts: Date.now() },
-  { id: 'd2', chatId: 0, chat: 'Direct', from: 'Marco', text: 'Thanks for the deck! Sharing it with the investors tonight.', ts: Date.now() },
+  { id: 'd1', chatId: 0, chat: 'Product team', from: 'Linh', text: 'Can we move the 3pm sync to 4pm today? Client call ran over.', ts: Date.now() - 120_000 },
+  { id: 'd2', chatId: 0, chat: 'Direct', from: 'Marco', text: 'Thanks for the deck! Sharing it with the investors tonight.', ts: Date.now() - 60_000 },
   { id: 'd3', chatId: 0, chat: 'Family', from: 'Mom', text: 'Are you coming for dinner on Sunday?', ts: Date.now() },
 ];
 if (DEMO) demoMsgs.forEach((m) => inbox.set(m.id, m));
@@ -89,7 +89,7 @@ async function channelPosts(name) {
   const r = await fetch(`https://t.me/s/${encodeURIComponent(name)}`, { headers: { 'User-Agent': 'GlanceReply/0.1' } });
   const html = await r.text();
   const posts = [...html.matchAll(/<div class="tgme_widget_message_text[^>]*>([\s\S]*?)<\/div>/g)]
-    .map((m) => m[1].replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/g, ' ').replace(/\s+/g, ' ').trim())
+    .map((m) => m[1].replace(/<br\s*\/?>/g, ' ').replace(/<[^>]+>/g, '').replace(/&(#\d+|amp|quot|apos|lt|gt|nbsp);/g, (_, e) => ({ amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ' })[e] ?? String.fromCharCode(Number(e.slice(1)))).replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim())
     .filter(Boolean);
   return posts.slice(-5);
 }
@@ -128,7 +128,7 @@ http.createServer(async (req, res) => {
     try { body = JSON.parse(raw || '{}'); } catch { return send(res, 400, { error: 'bad json' }); }
   }
   try {
-    if (url.pathname === '/api/inbox') return send(res, 200, { demo: DEMO, messages: [...inbox.values()].sort((a, b) => a.ts - b.ts) });
+    if (url.pathname === '/api/inbox') return send(res, 200, { demo: DEMO, messages: [...inbox.values()].sort((a, b) => b.ts - a.ts) });
     if (url.pathname === '/api/drafts') {
       const msg = inbox.get(body.id);
       if (!msg) return send(res, 404, { error: 'unknown message' });
@@ -144,6 +144,7 @@ http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/skip') { inbox.delete(body.id); return send(res, 200, { ok: true }); }
     if (url.pathname === '/api/digest') return send(res, 200, { items: await digest() });
+    if (url.pathname === '/api/log') { console.log('[client]', JSON.stringify(body)); return send(res, 200, { ok: true }); }
     if (url.pathname === '/health') return send(res, 200, { ok: true, demo: DEMO, llm: !!OR_KEY });
     return send(res, 404, { error: 'not found' });
   } catch (e) {
