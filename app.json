@@ -1,0 +1,20 @@
+{
+  "package_id": "com.glancereply.app",
+  "edition": "202601",
+  "name": "Glance Reply",
+  "version": "0.1.0",
+  "min_sdk_version": "0.0.14",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "network",
+      "desc": "Talks to the Glance Reply backend that relays your Telegram bot messages and drafts replies.",
+      "whitelist": [
+        "http://localhost:8787"
+      ]
+    }
+  ],
+  "supported_languages": [
+    "en"
+  ]
+}
