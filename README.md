@@ -97,7 +97,7 @@ The test command uses Node's built-in test runner. The pure state machine tests 
 
 ## Hackathon timing
 
-No Glance Reply product code or content existed before **23 November 2026**. This project was built **27–29 November 2026** for the Heads Up: Even Realities hackathon. The submission deadline is **29 November, 23:59 Dubai time** (30 November, 02:59 Vietnam time).
+No Glance Reply product code or content existed before **23 November 2026**. This project was built **27–29 November 2026** for the Heads Up: Even Realities hackathon, starting from the official open-source Even Hub `minimal` template (github.com/even-realities/evenhub-templates) and the public Even Hub SDK. The submission deadline is **29 November, 23:59 Dubai time** (30 November, 02:59 Vietnam time).
 
 ## Demo
 
